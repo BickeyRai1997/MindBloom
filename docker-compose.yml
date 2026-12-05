@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-mindbloom}
+      POSTGRES_USER: ${DB_USERNAME:-mindbloom}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mindbloom_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-mindbloom} -d ${DB_DATABASE:-mindbloom}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nlp:
+    build: ./nlp
+    ports:
+      - "8001:8001"
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_KEY: "${APP_KEY:-base64:/Uq6ofIrc9ayXit7lHr+iWV4p37V+vQC1Z5Ax9Yzry4=}"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-mindbloom}
+      DB_USERNAME: ${DB_USERNAME:-mindbloom}
+      DB_PASSWORD: ${DB_PASSWORD:-mindbloom_pass}
+      NLP_URL: http://nlp:8001
+    depends_on:
+      db:
+        condition: service_healthy
+      nlp:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
